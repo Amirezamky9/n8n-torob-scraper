@@ -1,0 +1,362 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -752,
+        48
+      ],
+      "id": "3ea4b1ec-edad-4395-a13b-c0ac48c59466",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://torob.com/shop/219780/اکسیو/محصولات/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -464,
+        -176
+      ],
+      "id": "1cfe7da0-566d-4509-a86c-532181bdcde3",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "html": "={{ $json.data }}"
+      },
+      "type": "n8n-nodes-webpage-content-extractor.webpageContentExtractor",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        48
+      ],
+      "id": "8abb0f1e-0fd2-43fe-b74f-33d8f6f3d019",
+      "name": "WebpageContentExtractor"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "content",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "link",
+              "cssSelector": "a",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        -128,
+        -176
+      ],
+      "id": "d357b85b-3df8-48ad-9a9e-4a25bc10c638",
+      "name": "HTML"
+    },
+    {
+      "parameters": {
+        "url": "=https://torob.com/{{ $json.link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        656,
+        -176
+      ],
+      "id": "dc7fca75-df6b-42f4-81c2-9355ec8ec74f",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "price",
+              "cssSelector": ".price-credit",
+              "returnArray": true
+            },
+            {
+              "key": "name",
+              "cssSelector": "h1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        -48
+      ],
+      "id": "1a54f791-8c81-490a-83d8-176755658f11",
+      "name": "HTML2"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "link",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        16,
+        32
+      ],
+      "id": "afbeca76-d987-476a-9fe4-0d60b2746b9c",
+      "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        384,
+        -80
+      ],
+      "id": "dfd3fe09-b464-47bf-b2e9-d93c2bf98dc0",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "80251bd0-c349-4bda-8099-3853a4b66c9c",
+              "leftValue": "={{ $json.link }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "df21f47f-d9ab-4ef0-a67e-47e244792f6f",
+              "leftValue": "={{ $json.link }}",
+              "rightValue": "https",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "f48684c0-0fd9-4200-8087-4699bee1be97",
+              "leftValue": "={{ $json.link }}",
+              "rightValue": "shop",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        -176
+      ],
+      "id": "47f2fb7c-bb25-4369-a959-83ae793b6ffb",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "50738347-9e31-4d3d-84b1-dd0366b3b446",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "5aa7091a-3004-44a8-940b-ba8e2eec4168",
+              "name": "top5price",
+              "value": "={{\n  $json.price.map(item => {\n    const s = String(item);\n\n    // خط اول قبل از newline = قیمت\n    const parts = s.split('\\n');\n    const price = (parts[0] || '').trim();     // مثلا \"۱۳۱,۲۶۹,۰۰۰\"\n\n    // لینک داخل [ ... ]\n    const match = s.match(/\\[(.*?)\\]/);\n    const link = match ? match[1].trim() : ''; // لینک بدون []\n\n    // خروجی هر آیتم: [لینک، قیمت]\n    return [link, price];\n  })\n}}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        -208
+      ],
+      "id": "58dbb301-7f76-4694-b79d-f0474150756f",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        -48
+      ],
+      "id": "60ec7969-7d9a-4747-af12-9d9baa968a3d",
+      "name": "Wait",
+      "webhookId": "3fabf17c-83c6-48ee-ae16-e65e8b810552"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "WebpageContentExtractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WebpageContentExtractor": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Split Out1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTML2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out1": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "When clicking ‘Execute workflow’": [
+      {}
+    ]
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "670fe471e36861eef28b8b67d524d47fe46c172d94ffbcc1d22118e84a6d8fac"
+  }
+}
